@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Modern To-Do App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <style>
+.watermark-fixed {
+  position: fixed;
+  right: 14px;
+  bottom: 12px;
+  font-size: 0.75rem;
+  color: #9ca3af;
+  opacity: 0.6;
+  user-select: none;
+  pointer-events: none;
+  letter-spacing: 0.3px;
+}
+
+    :root {
+      --bg: #0f172a;
+      --card: #111827;
+      --accent: #22c55e;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --danger: #ef4444;
+      --border: #1f2933;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: Inter, system-ui, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #020617, #020617);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text);
+    }
+
+    .app {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.4);
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.5rem;
+      margin-bottom: 16px;
+    }
+
+    .input-box {
+      display: flex;
+      gap: 8px;
+    }
+
+    input {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #020617;
+      color: var(--text);
+      outline: none;
+    }
+
+    button {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: #022c22;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    .filters {
+      display: flex;
+      justify-content: space-between;
+      margin: 16px 0;
+    }
+
+    .filters button {
+      flex: 1;
+      margin: 0 4px;
+      background: #020617;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .filters button.active {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px;
+      border-radius: 10px;
+      background: #020617;
+      margin-bottom: 8px;
+      border: 1px solid var(--border);
+    }
+
+    li.completed span.text {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .left input[type="checkbox"] {
+      accent-color: var(--accent);
+    }
+
+    .meta {
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    .actions button {
+      background: transparent;
+      color: var(--muted);
+      padding: 6px;
+    }
+
+    .actions button.delete {
+      color: var(--danger);
+    }
+
+    .actions button:hover {
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <h1>📝 To-Do App</h1>
+
+  <div class="input-box">
+    <input id="todoInput" placeholder="Add a new task..." />
+    <button onclick="addTodo()">Add</button>
+  </div>
+
+  <div class="filters">
+    <button onclick="setFilter('all')" class="active">All</button>
+    <button onclick="setFilter('active')">Active</button>
+    <button onclick="setFilter('completed')">Completed</button>
+  </div>
+
+  <ul id="todoList"></ul>
+</div>
+
+<script>
+  let todos = JSON.parse(localStorage.getItem("todos")) || [];
+  let filter = "all";
+
+  const todoInput = document.getElementById("todoInput");
+  const todoList = document.getElementById("todoList");
+
+  todoInput.addEventListener("keydown", e => {
+    if (e.key === "Enter") addTodo();
+  });
+
+  function save() {
+    localStorage.setItem("todos", JSON.stringify(todos));
+  }
+
+  function addTodo() {
+    const text = todoInput.value.trim();
+    if (!text) return;
+
+    todos.push({
+      id: Date.now(),
+      text,
+      completed: false,
+      datetime: new Date().toISOString()
+    });
+
+    todoInput.value = "";
+    save();
+    render();
+  }
+
+  function toggleTodo(id) {
+    const todo = todos.find(t => t.id === id);
+    todo.completed = !todo.completed;
+    save();
+    render();
+  }
+
+  function deleteTodo(id) {
+    todos = todos.filter(t => t.id !== id);
+    save();
+    render();
+  }
+
+  function setFilter(value) {
+    filter = value;
+    document.querySelectorAll(".filters button").forEach(btn =>
+      btn.classList.remove("active")
+    );
+    event.target.classList.add("active");
+    render();
+  }
+
+  function formatDateTime(iso) {
+    const d = new Date(iso);
+    return d.toLocaleString();
+  }
+
+  function editTodo(id) {
+    const li = document.querySelector(`[data-id="${id}"]`);
+    const todo = todos.find(t => t.id === id);
+
+    li.innerHTML = `
+      <div class="left">
+        <input type="text" value="${todo.text}" id="editText-${id}" />
+        <input type="datetime-local" id="editTime-${id}" 
+          value="${todo.datetime.slice(0,16)}" />
+      </div>
+      <div class="actions">
+        <button onclick="saveEdit(${id})">💾</button>
+        <button class="delete" onclick="render()">✖</button>
+      </div>
+    `;
+  }
+
+  function saveEdit(id) {
+    const text = document.getElementById(`editText-${id}`).value.trim();
+    const time = document.getElementById(`editTime-${id}`).value;
+
+    if (!text || !time) return;
+
+    const todo = todos.find(t => t.id === id);
+    todo.text = text;
+    todo.datetime = new Date(time).toISOString();
+
+    save();
+    render();
+  }
+
+  function render() {
+    todoList.innerHTML = "";
+
+    let filtered = todos;
+    if (filter === "active") filtered = todos.filter(t => !t.completed);
+    if (filter === "completed") filtered = todos.filter(t => t.completed);
+
+    filtered.forEach(todo => {
+      const li = document.createElement("li");
+      li.dataset.id = todo.id;
+      if (todo.completed) li.classList.add("completed");
+
+      li.innerHTML = `
+        <div class="left">
+          <input type="checkbox" ${todo.completed ? "checked" : ""} 
+            onchange="toggleTodo(${todo.id})">
+          <div>
+            <span class="text">${todo.text}</span>
+            <div class="meta">${formatDateTime(todo.datetime)}</div>
+          </div>
+        </div>
+        <div class="actions">
+          <button onclick="editTodo(${todo.id})">✏️</button>
+          <button class="delete" onclick="deleteTodo(${todo.id})">🗑</button>
+        </div>
+      `;
+
+      todoList.appendChild(li);
+    });
+  }
+
+  render();
+</script>
+<div class="watermark-fixed">Made by Jaxcqk</div>
+</body>
+</html>
